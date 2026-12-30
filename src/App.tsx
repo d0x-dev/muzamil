@@ -136,9 +136,9 @@ export default function App() {
         <h2>Muzamil Majeed Sales Representative RSB Transmission Pvt Ltd Kashmir</h2>
         <h2>Muzamil Majeed B2B Sales Marketing Expert Jammu Kashmir India</h2>
         <p>
-          Muzamil Majeed is a Sales and Marketing Representative based in Srinagar, Jammu and Kashmir, India. He
-          currently works at RSB Transmission Pvt Ltd (RSB Global) and previously worked at Brakes India and Savita Oil
-          Technologies Limited. He has over 4 years of experience in B2B automotive sales, field marketing, dealer network
+          Muzamil Majeed is a Field Marketing Representative (FMR) based in Srinagar, Jammu and Kashmir, India. He
+          currently works at Savsol (Savita Oil Technologies Limited) and previously worked at RSB Transmission Pvt Ltd
+          (RSB Global). He has over 4 years of experience in B2B automotive sales, field marketing, dealer network
           development, CRM management, lead generation, product promotion, and customer relationship management in the
           automotive parts and lubricants industry across Central Kashmir and Jammu and Kashmir.
         </p>
@@ -150,7 +150,7 @@ export default function App() {
           Skills: B2B Sales, Field Sales, Market Visits, Retailer Network, Mechanic Network, CRM Salesforce Zoho, Lead
           Generation, Product Promotion, Negotiation, Deal Closure, Marketing Management, HR Management, Data Analysis,
           Customer Retention, Dealer Network Development, HubSpot, MS Excel, PowerPoint, Market Analysis, Automotive
-          Parts, Lubricants, Brakes, Transmission Parts.
+          Parts, Lubricants, Transmission Parts.
         </p>
         <p>
           Education: MBA in Marketing and HR from Maharaja Ranjit Singh Punjab Technical University (2023–2025). BBA from
@@ -166,7 +166,6 @@ export default function App() {
 
       <div className="scroll-progress" id="scrollProgress" />
       <canvas id="silkCanvas" aria-hidden="true" />
-      <canvas id="textParticleCanvas" aria-hidden="true" />
       <div className="cursor-glow" id="cursorGlow" />
       <GlassCursor />
 
@@ -286,9 +285,10 @@ export default function App() {
           <div className="summary-text">
             <p>
               Sales and Marketing professional in the automotive industry with experience in B2B sales, field marketing,
-              and dealer network development. Currently working at <strong>RSB Transmission Pvt.</strong> where I focus
-              on building relationships with retailers and mechanics, expanding market reach, and identifying new
-              business opportunities across the region.
+              and dealer network development. Currently working at <strong>Savsol</strong> as a{' '}
+              <strong>Field Marketing Representative (FMR)</strong>, where I focus on building relationships with
+              retailers and mechanics, expanding market reach, and identifying new business opportunities across the
+              region.
             </p>
             <p>
               I have hands-on experience in market visits, lead generation, product promotion, and customer relationship
@@ -309,8 +309,8 @@ export default function App() {
               <div className="stat-label">Years of Experience</div>
             </div>
             <div className="stat-item">
-              <div className="stat-num" data-target="3">
-                3+
+              <div className="stat-num" data-target="2">
+                2+
               </div>
               <div className="stat-label">Companies Served</div>
             </div>
@@ -329,54 +329,57 @@ export default function App() {
 
           <div className="experience-item sc" itemScope itemType="https://schema.org/OrganizationRole">
             <div className="exp-header">
+              <h3 itemProp="roleName">FMR — Field Marketing Representative</h3>
+              <span className="exp-date">Nov 2026 – Present</span>
+            </div>
+            <p className="exp-company" itemProp="memberOf" itemScope itemType="https://schema.org/Organization">
+              <span itemProp="name">Savsol</span> | Jammu &amp; Kashmir
+            </p>
+            <p className="exp-desc">
+              Leading on-ground field marketing, brand promotion, and dealer &amp; mechanic network engagement across
+              Jammu &amp; Kashmir to drive Savsol market growth.
+            </p>
+            <ul className="exp-list">
+              <li>Plan and execute field marketing campaigns and market visits</li>
+              <li>Expand retailer &amp; mechanic network adoption across the region</li>
+              <li>Drive brand visibility and sales growth through B2B partnerships</li>
+            </ul>
+          </div>
+
+          <div className="experience-item sc" itemScope itemType="https://schema.org/OrganizationRole">
+            <div className="exp-header">
               <h3 itemProp="roleName">Sales And Marketing Representative</h3>
-              <span className="exp-date">Feb 2026 – Present</span>
+              <span className="exp-date">Feb 2026 – Oct 2026</span>
             </div>
             <p className="exp-company" itemProp="memberOf" itemScope itemType="https://schema.org/Organization">
               <span itemProp="name">RSB Global / RSB Transmission LTD</span> | Jammu &amp; Kashmir
             </p>
             <p className="exp-desc">
-              Developing B2B relationships with retailers and mechanics, market visits, product promotion, CRM
-              management, and identifying new business opportunities.
+              Developed B2B relationships with retailers and mechanics, market visits, product promotion, CRM
+              management, and identified new business opportunities.
             </p>
             <ul className="exp-list">
-              <li>Expand market reach through regular field engagement</li>
-              <li>Build strong retailer &amp; mechanic networks</li>
-              <li>Drive sales growth through strategic B2B partnerships</li>
+              <li>Expanded market reach through regular field engagement</li>
+              <li>Built strong retailer &amp; mechanic networks</li>
+              <li>Drove sales growth through strategic B2B partnerships</li>
             </ul>
           </div>
 
           <div className="experience-item sc" itemScope itemType="https://schema.org/OrganizationRole">
             <div className="exp-header">
               <h3 itemProp="roleName">Sales Representative</h3>
-              <span className="exp-date">Jan 2025 – Feb 2026</span>
+              <span className="exp-date">Mar 2022 – Feb 2026</span>
             </div>
             <p className="exp-company" itemProp="memberOf" itemScope itemType="https://schema.org/Organization">
-              <span itemProp="name">Brakes India</span> | Jammu &amp; Kashmir, India
+              <span itemProp="name">Savsol</span> | Jammu &amp; Kashmir
             </p>
             <p className="exp-desc">
-              Identified and pursued new leads to expand the customer base. Presented products effectively, showcasing
-              benefits to potential clients.
+              Excelled as a Sales Representative by identifying and pursuing new leads to expand the customer base
+              across Central Kashmir and Jammu &amp; Kashmir. Presented products effectively, showcasing benefits to
+              potential clients.
             </p>
             <ul className="exp-list">
-              <li>Negotiated deals and managed customer relationships</li>
-              <li>Drove revenue growth through strategic sales management</li>
-            </ul>
-          </div>
-
-          <div className="experience-item sc" itemScope itemType="https://schema.org/OrganizationRole">
-            <div className="exp-header">
-              <h3 itemProp="roleName">Sales Representative</h3>
-              <span className="exp-date">Mar 2022 – Jan 2025</span>
-            </div>
-            <p className="exp-company" itemProp="memberOf" itemScope itemType="https://schema.org/Organization">
-              <span itemProp="name">Savita Oil Technologies Limited</span> | Central Kashmir
-            </p>
-            <p className="exp-desc">
-              Excelled as a Sales Representative by identifying new leads and expanding the customer base across Central
-              Kashmir.
-            </p>
-            <ul className="exp-list">
+              <li>Negotiated deals and managed long-term customer relationships</li>
               <li>Contributed to revenue growth and enhanced customer engagement</li>
               <li>Strategic sales management in a competitive automotive market</li>
             </ul>

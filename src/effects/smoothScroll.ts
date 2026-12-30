@@ -3,6 +3,12 @@
 
 let activeScrollTo: ((targetY: number) => void) | null = null
 
+let _onScrollSync: (() => void) | null = null
+
+export function setSmoothScrollSync(cb: (() => void) | null) {
+  _onScrollSync = cb
+}
+
 export function scrollToSmooth(targetY: number) {
   if (activeScrollTo) {
     activeScrollTo(targetY)
@@ -43,11 +49,13 @@ export function initSmoothScroll(): () => void {
       currentY = targetY
       lastWrittenY = currentY
       window.scrollTo({ top: currentY, behavior: 'instant' as ScrollBehavior })
+      _onScrollSync?.()
       return
     }
 
     lastWrittenY = currentY
     window.scrollTo({ top: currentY, behavior: 'instant' as ScrollBehavior })
+    _onScrollSync?.()
     rafId = requestAnimationFrame(tick)
   }
 

@@ -165,6 +165,11 @@ export function initEffects(): () => void {
         // Pointer Move -> Only pulls the cloth while mouse/finger is held down!
         trackAdd(window, 'pointermove', e => {
             if (!grab.active || (grab.pointerId !== null && e.pointerId !== grab.pointerId)) return;
+            // Safety: if the primary button was released outside the window, end the grab cleanly
+            if (e.pointerType === 'mouse' && e.buttons === 0) {
+                releaseGrab(e);
+                return;
+            }
             if (Math.hypot(e.clientX - grab.startX, e.clientY - grab.startY) > 4) {
                 grab.moved = true;
             }
@@ -191,6 +196,7 @@ export function initEffects(): () => void {
         }
         trackAdd(window, 'pointerup', releaseGrab, { passive: true });
         trackAdd(window, 'pointercancel', releaseGrab, { passive: true });
+        trackAdd(window, 'contextmenu', () => releaseGrab(), { passive: true });
         trackAdd(window, 'blur', () => releaseGrab());
         trackAdd(window, 'dragstart', e => { if (grab.active) e.preventDefault(); });
 
@@ -515,6 +521,8 @@ export function initEffects(): () => void {
         handleResize();
         trackAdd(window, 'resize', handleResize, { passive: true });
 
+        let syncPtNow = () => {};
+
         // =====================================================
         // COUPLED SPRING-MASS SOLVER (2 substeps, sleeps at rest)
         // =====================================================
@@ -643,6 +651,7 @@ export function initEffects(): () => void {
                     1.0 - (grab.startY + pullDy) / Math.max(vh, 1)
                 ];
                 fabric.render(grabUv, pullUv, grab.strength, waves);
+                syncPtNow();
 
                 rafId = requestAnimationFrame(step);
             } else {
@@ -658,6 +667,7 @@ export function initEffects(): () => void {
                 }
                 if (bgImg) bgImg.style.transform = '';
                 fabric.clear();
+                syncPtNow();
                 rafId = null;
             }
         }
@@ -674,39 +684,95 @@ export function initEffects(): () => void {
 
         // =====================================================
         // INTERACTIVE PARTICLE TEXT SCATTER & REFORM
-        // - Completely idle & crisp DOM text at rest (0% CPU)
-        // - Move mouse near/over headings -> letters scatter into
-        //   crisp glowing particles flying away from your cursor
-        // - Move mouse far away -> particles smoothly reform back
-        //   into the exact razor-sharp HTML text
+        // Each heading renders on its own position:absolute micro-canvas
+        // inside the heading itself so scrolling, smooth wheel, touch
+        // momentum, and cloth drag move particles at 0.000px lag on the
+        // browser compositor — never stuck or floating on screen!
         // =====================================================
         (function initParticleText() {
-            const ptCanvas = document.getElementById('textParticleCanvas');
-            if (!ptCanvas || prefersReducedMotion) return;
-            const ctx = ptCanvas.getContext('2d');
-            if (!ctx) return;
-
-            let pvw = window.innerWidth;
-            let pvh = window.innerHeight;
+            if (prefersReducedMotion) return;
+            const PAD = 96;
+            const origPositions = [];
             let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
             const selector = 'h1.title, p.subtitle, h2.section-title, .exp-header h3';
-            const targets = Array.from(document.querySelectorAll(selector)).map(el => ({
-                el,
-                particles: null,
-                scattered: false,
-                alwaysDotted: el.matches('h1.title, h2.section-title'),
-                introPlayed: !el.matches('h1.title'),
-                outTime: 0,
-                radius: 90,
-                stride: 3,
-                baseRgb: [255, 255, 255],
-                size: 2.0
-            }));
+            const targets = Array.from(document.querySelectorAll(selector)).map(el => {
+                if (getComputedStyle(el).position === 'static') {
+                    origPositions.push({ el, pos: el.style.position });
+                    el.style.position = 'relative';
+                }
+                return {
+                    el,
+                    canvas: null,
+                    ctx: null,
+                    cw: 0,
+                    ch: 0,
+                    particles: null,
+                    scattered: false,
+                    alwaysDotted: el.matches('h1.title, h2.section-title'),
+                    introPlayed: !el.matches('h1.title'),
+                    outTime: 0,
+                    radius: 90,
+                    stride: 3,
+                    baseRgb: [255, 255, 255],
+                    size: 2.0
+                };
+            });
 
             let mx = -9999, my = -9999;
+            let lastScrollAt = -9999;
+            let pointerActive = false;
             let ptRaf = null;
             let ptPrev = performance.now();
+
+            function ensureCanvas(t, w, h) {
+                if (!t.canvas) {
+                    const c = document.createElement('canvas');
+                    c.setAttribute('aria-hidden', 'true');
+                    c.dataset.ptCanvas = '1';
+                    c.style.cssText =
+                        `position:absolute;left:${-PAD}px;top:${-PAD}px;` +
+                        'pointer-events:none;z-index:2;max-width:none;';
+                    t.el.appendChild(c);
+                    t.canvas = c;
+                    t.ctx = c.getContext('2d');
+                }
+                const cw = Math.max(1, Math.ceil(w + PAD * 2));
+                const ch = Math.max(1, Math.ceil(h + PAD * 2));
+                t.cw = cw;
+                t.ch = ch;
+                t.canvas.style.width = `${cw}px`;
+                t.canvas.style.height = `${ch}px`;
+                t.canvas.width = Math.max(1, Math.round(cw * dpr));
+                t.canvas.height = Math.max(1, Math.round(ch * dpr));
+                t.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function drawTarget(t) {
+                const cctx = t.ctx;
+                const ps = t.particles;
+                if (!cctx || !ps) return;
+                cctx.clearRect(0, 0, t.cw, t.ch);
+                const sz = t.size;
+                const half = sz * 0.5;
+                for (let i = 0; i < ps.length; i++) {
+                    const p = ps[i];
+                    const disp = Math.hypot(p.ox - p.x, p.oy - p.y);
+                    if (disp > 3.5) {
+                        const gMix = Math.min(0.85, disp / 55);
+                        const r = Math.round(p.r + (255 - p.r) * gMix);
+                        const g = Math.round(p.g + (196 - p.g) * gMix);
+                        const b = Math.round(p.b + (68 - p.b) * gMix);
+                        const a = Math.max(0.28, p.a * (1 - Math.min(0.45, disp / 220)));
+                        cctx.fillStyle = `rgba(${r},${g},${b},${a.toFixed(2)})`;
+                        const ds = sz * (1 + Math.min(0.45, disp / 95));
+                        cctx.fillRect(PAD + p.x - ds * 0.5, PAD + p.y - ds * 0.5, ds, ds);
+                    } else {
+                        cctx.fillStyle = `rgba(${p.r},${p.g},${p.b},${p.a.toFixed(2)})`;
+                        cctx.fillRect(PAD + p.x - half, PAD + p.y - half, sz, sz);
+                    }
+                }
+            }
 
             function wakePt() {
                 if (ptRaf !== null || document.hidden) return;
@@ -714,25 +780,7 @@ export function initEffects(): () => void {
                 ptRaf = requestAnimationFrame(stepPt);
             }
 
-            function resizePt() {
-                pvw = window.innerWidth;
-                pvh = window.innerHeight;
-                dpr = Math.min(window.devicePixelRatio || 1, 2);
-                ptCanvas.width = Math.max(1, Math.floor(pvw * dpr));
-                ptCanvas.height = Math.max(1, Math.floor(pvh * dpr));
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                // Re-sample lazily (or immediately for alwaysDotted headings) after layout change
-                for (let i = 0; i < targets.length; i++) {
-                    const t = targets[i];
-                    if (t.scattered) {
-                        delete t.el.dataset.ptScattered;
-                        t.scattered = false;
-                    }
-                    t.particles = null;
-                }
-                wakePt();
-            }
-            resizePt();
+            syncPtNow = () => {};
 
             function parseRgb(str) {
                 const m = str && str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
@@ -744,8 +792,14 @@ export function initEffects(): () => void {
                 const el = t.el;
                 const wasScattered = el.dataset.ptScattered;
                 if (wasScattered) delete el.dataset.ptScattered;
+                const savedTransform = el.style.transform;
+                if (savedTransform) el.style.transform = '';
+
                 const elRect = el.getBoundingClientRect();
-                if (elRect.width < 2 || elRect.height < 2) {
+                const elW = elRect.width;
+                const elH = elRect.height;
+                if (elW < 2 || elH < 2) {
+                    if (savedTransform) el.style.transform = savedTransform;
                     if (wasScattered) el.dataset.ptScattered = wasScattered;
                     return null;
                 }
@@ -753,14 +807,15 @@ export function initEffects(): () => void {
                 const cs = window.getComputedStyle(el);
                 const fontSize = parseFloat(cs.fontSize) || 18;
                 const pad = 14;
-                const ow = Math.max(1, Math.ceil(elRect.width + pad * 2));
-                const oh = Math.max(1, Math.ceil(elRect.height + pad * 2));
+                const ow = Math.max(1, Math.ceil(elW + pad * 2));
+                const oh = Math.max(1, Math.ceil(elH + pad * 2));
 
                 const off = document.createElement('canvas');
                 off.width = ow;
                 off.height = oh;
                 const octx = off.getContext('2d');
                 if (!octx) {
+                    if (savedTransform) el.style.transform = savedTransform;
                     if (wasScattered) el.dataset.ptScattered = wasScattered;
                     return null;
                 }
@@ -782,7 +837,6 @@ export function initEffects(): () => void {
                 const ascent = metrics.fontBoundingBoxAscent || fontSize * 0.8;
                 const descent = metrics.fontBoundingBoxDescent || fontSize * 0.2;
 
-                // Walk text nodes and draw each glyph at its exact DOM bounding box
                 const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
                 const range = document.createRange();
                 let node;
@@ -802,7 +856,10 @@ export function initEffects(): () => void {
                     }
                 }
 
+                if (savedTransform) el.style.transform = savedTransform;
                 if (wasScattered) el.dataset.ptScattered = wasScattered;
+
+                ensureCanvas(t, elW, elH);
 
                 const data = octx.getImageData(0, 0, ow, oh).data;
                 const step = t.stride;
@@ -829,30 +886,63 @@ export function initEffects(): () => void {
                 return list;
             }
 
+            function renderAllStaticDotted() {
+                for (let i = 0; i < targets.length; i++) {
+                    const t = targets[i];
+                    if (!t.alwaysDotted) continue;
+                    t.particles = sampleElement(t);
+                    if (!t.particles || t.particles.length === 0) continue;
+                    if (!t.introPlayed) {
+                        t.introPlayed = true;
+                        for (let j = 0; j < t.particles.length; j++) {
+                            const p = t.particles[j];
+                            const ang = p.seed;
+                            const dist = 14 + (Math.sin(p.seed * 3.7) * 0.5 + 0.5) * 30;
+                            p.x = p.ox + Math.cos(ang) * dist;
+                            p.y = p.oy + Math.sin(ang) * dist * 0.72 + 12;
+                            p.vx = -Math.cos(ang) * 18;
+                            p.vy = -Math.sin(ang) * 14;
+                        }
+                    }
+                    t.el.dataset.ptScattered = '1';
+                    t.scattered = true;
+                    drawTarget(t);
+                }
+                wakePt();
+            }
+
+            function resizePt() {
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                for (let i = 0; i < targets.length; i++) {
+                    const t = targets[i];
+                    if (!t.alwaysDotted && t.scattered) {
+                        delete t.el.dataset.ptScattered;
+                        t.scattered = false;
+                        t.ctx?.clearRect(0, 0, t.cw, t.ch);
+                    }
+                    t.particles = null;
+                }
+                renderAllStaticDotted();
+            }
+
             // Re-sample once webfonts finish loading so dotted glyphs match Albert Sans exactly
             if (document.fonts && document.fonts.ready) {
                 document.fonts.ready.then(() => {
-                    for (let i = 0; i < targets.length; i++) {
-                        const t = targets[i];
-                        if (t.alwaysDotted) {
-                            t.particles = null;
-                        }
-                    }
-                    wakePt();
+                    renderAllStaticDotted();
                 });
             }
 
-            // Keep dotted headings synced during cloth drags
             trackAdd(window, 'pointermove', e => {
                 mx = e.clientX;
                 my = e.clientY;
-                if (grab.active) { wakePt(); return; }
-                // Wake only when pointer approaches a target heading (or one is currently reforming)
+                pointerActive = true;
+                if (grab.active) return;
+                const vh = window.innerHeight;
                 for (let i = 0; i < targets.length; i++) {
                     const t = targets[i];
                     if (t.scattered && !t.alwaysDotted) { wakePt(); return; }
                     const rect = t.el.getBoundingClientRect();
-                    if (rect.bottom < -140 || rect.top > pvh + 140) continue;
+                    if (rect.bottom < -140 || rect.top > vh + 140) continue;
                     const pad = t.radius + 32;
                     if (mx >= rect.left - pad && mx <= rect.right + pad && my >= rect.top - pad && my <= rect.bottom + pad) {
                         wakePt();
@@ -864,57 +954,72 @@ export function initEffects(): () => void {
             trackAdd(document, 'mouseleave', () => {
                 mx = -9999;
                 my = -9999;
+                pointerActive = false;
                 wakePt();
             });
 
-            trackAdd(window, 'resize', resizePt, { passive: true });
+            trackAdd(window, 'pointerdown', () => {
+                pointerActive = false;
+            }, { passive: true });
+
             trackAdd(window, 'scroll', () => {
-                wakePt();
+                lastScrollAt = performance.now();
+                pointerActive = false;
+            }, { passive: true });
+
+            let lastWinW = window.innerWidth;
+            trackAdd(window, 'resize', () => {
+                if (window.innerWidth !== lastWinW) {
+                    lastWinW = window.innerWidth;
+                    resizePt();
+                }
             }, { passive: true });
 
             function stepPt(now) {
+                ptRaf = null;
                 const dt = Math.min(0.032, Math.max(0.001, (now - ptPrev) / 1000));
                 ptPrev = now;
-                ctx.clearRect(0, 0, pvw, pvh);
-
-                const returnK = 145.0;  // crisp magnetic spring back to home pixel
-                const damp = Math.exp(-dt * 11.5); // silky critically damped glide (no endless wobble!)
+                const vh = window.innerHeight;
+                const scrollingRecently = now - lastScrollAt < 140;
+                const returnK = 145.0;
+                const damp = Math.exp(-dt * 11.5);
                 let anyActive = false;
 
                 for (let ti = 0; ti < targets.length; ti++) {
                     const t = targets[ti];
                     const rect = t.el.getBoundingClientRect();
-                    const visible = rect.bottom >= -140 && rect.top <= pvh + 140;
+                    const visible = rect.bottom >= -140 && rect.top <= vh + 140;
                     const R = t.radius;
                     const pad = R + 24;
-                    const inZone = !grab.active && visible &&
+                    const inZone = pointerActive && !grab.active && !scrollingRecently && visible &&
                         mx >= rect.left - pad && mx <= rect.right + pad &&
                         my >= rect.top - pad && my <= rect.bottom + pad;
 
-                    // Non-permanent targets sleep until hovered; alwaysDotted headings stay rendered as dots on screen
                     if (!t.alwaysDotted && !inZone && !t.scattered) continue;
-                    if (t.alwaysDotted && !visible && !t.scattered) continue;
+                    if (t.alwaysDotted && !visible) {
+                        if (t.particles) {
+                            let dirtyOff = false;
+                            for (let i = 0; i < t.particles.length; i++) {
+                                const p = t.particles[i];
+                                if (p.x !== p.ox || p.y !== p.oy || p.vx !== 0 || p.vy !== 0) {
+                                    p.x = p.ox; p.y = p.oy; p.vx = 0; p.vy = 0;
+                                    dirtyOff = true;
+                                }
+                            }
+                            if (dirtyOff) drawTarget(t);
+                        }
+                        t.outTime = 0;
+                        continue;
+                    }
+
                     t.outTime = inZone ? 0 : t.outTime + dt;
 
-                    // Sample exact glyphs once (re-samples after resize/font load)
                     if (!t.particles) {
                         t.particles = sampleElement(t);
                         if (!t.particles || t.particles.length === 0) continue;
-                        // Opening convergence animation: h1.title dots materialize cleanly into place once
-                        if (!t.introPlayed) {
-                            t.introPlayed = true;
-                            for (let i = 0; i < t.particles.length; i++) {
-                                const p = t.particles[i];
-                                const ang = p.seed;
-                                const dist = 14 + (Math.sin(p.seed * 3.7) * 0.5 + 0.5) * 30;
-                                p.x = p.ox + Math.cos(ang) * dist;
-                                p.y = p.oy + Math.sin(ang) * dist * 0.72 + 12;
-                                p.vx = -Math.cos(ang) * 18;
-                                p.vy = -Math.sin(ang) * 14;
-                            }
-                            t.el.dataset.ptScattered = '1';
-                            t.scattered = true;
-                        }
+                        t.el.dataset.ptScattered = '1';
+                        t.scattered = true;
+                        drawTarget(t);
                     }
 
                     const lmx = mx - rect.left;
@@ -927,8 +1032,6 @@ export function initEffects(): () => void {
 
                     for (let i = 0; i < ps.length; i++) {
                         const p = ps[i];
-
-                        // Repel particles radially when mouse is near/over text
                         if (!grab.active && inZone) {
                             const dx = p.x - lmx;
                             const dy = p.y - lmy;
@@ -945,7 +1048,6 @@ export function initEffects(): () => void {
                             }
                         }
 
-                        // Always pull back smoothly toward home pixel (reforms dots when far!)
                         const hx = p.ox - p.x;
                         const hy = p.oy - p.y;
                         const kEff = returnK * (grab.active ? 2.6 : (!inZone ? 1.55 : 1.0));
@@ -965,14 +1067,11 @@ export function initEffects(): () => void {
                     }
                     const avgDisp = totalDisp / Math.max(1, ps.length);
 
-                    const shouldDraw = t.alwaysDotted || movedCount > 0 || t.scattered;
-                    if (shouldDraw) {
+                    if (t.alwaysDotted || movedCount > 0 || t.scattered) {
                         if (!t.scattered) {
                             t.el.dataset.ptScattered = '1';
                             t.scattered = true;
                         }
-
-                        // Snap particles cleanly back to exact dotted home positions once settled
                         const settledHome = !inZone && ((movedCount === 0 && maxDisp < 1.8) || (avgDisp < 0.55 && maxDisp < 3.5) || t.outTime > 1.1);
                         if (settledHome) {
                             for (let i = 0; i < ps.length; i++) {
@@ -981,6 +1080,7 @@ export function initEffects(): () => void {
                             }
                             t.outTime = 0;
                             if (!t.alwaysDotted) {
+                                t.ctx?.clearRect(0, 0, t.cw, t.ch);
                                 delete t.el.dataset.ptScattered;
                                 t.scattered = false;
                                 continue;
@@ -988,49 +1088,36 @@ export function initEffects(): () => void {
                         } else {
                             anyActive = true;
                         }
-
-                        // Draw all particles for this heading at its live viewport coords
-                        const ox = rect.left;
-                        const oy = rect.top;
-                        const sz = t.size;
-                        const half = sz * 0.5;
-                        for (let i = 0; i < ps.length; i++) {
-                            const p = ps[i];
-                            const disp = Math.hypot(p.ox - p.x, p.oy - p.y);
-                            if (disp > 3.5) {
-                                // Subtle warm gold spark glow as particles fly away from cursor
-                                const gMix = Math.min(0.85, disp / 55);
-                                const r = Math.round(p.r + (255 - p.r) * gMix);
-                                const g = Math.round(p.g + (196 - p.g) * gMix);
-                                const b = Math.round(p.b + (68 - p.b) * gMix);
-                                const a = Math.max(0.28, p.a * (1 - Math.min(0.45, disp / 220)));
-                                ctx.fillStyle = `rgba(${r},${g},${b},${a.toFixed(2)})`;
-                                const ds = sz * (1 + Math.min(0.45, disp / 95));
-                                ctx.fillRect(ox + p.x - ds * 0.5, oy + p.y - ds * 0.5, ds, ds);
-                            } else {
-                                ctx.fillStyle = `rgba(${p.r},${p.g},${p.b},${p.a.toFixed(2)})`;
-                                ctx.fillRect(ox + p.x - half, oy + p.y - half, sz, sz);
-                            }
-                        }
-                        if (inZone || grab.active) anyActive = true;
+                        drawTarget(t);
+                        if (inZone) anyActive = true;
                     }
                 }
 
                 if (anyActive) {
                     ptRaf = requestAnimationFrame(stepPt);
-                } else {
-                    ptRaf = null;
                 }
             }
 
-            // Initial render immediately so headings start as dotted particles without flash
-            wakePt();
+            // Paint all alwaysDotted headings immediately on load (zero flash, zero scroll lag!)
+            renderAllStaticDotted();
 
-            // Force-clear on visibility hidden
             trackAdd(document, 'visibilitychange', () => {
                 if (document.hidden && ptRaf !== null) {
                     cancelAnimationFrame(ptRaf);
                     ptRaf = null;
+                }
+            });
+
+            winCleanups.push(() => {
+                if (ptRaf !== null) {
+                    cancelAnimationFrame(ptRaf);
+                    ptRaf = null;
+                }
+                for (let i = 0; i < targets.length; i++) {
+                    targets[i].canvas?.remove();
+                }
+                for (let i = 0; i < origPositions.length; i++) {
+                    origPositions[i].el.style.position = origPositions[i].pos;
                 }
             });
         })();
