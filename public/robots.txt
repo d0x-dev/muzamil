@@ -1,5 +1,50 @@
 User-agent: *
 Allow: /
 
-# Sitemaps
+# Major search & AI assistants explicitly allowed for full indexing
+User-agent: Googlebot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Meta-ExternalAgent
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+# Sitemaps & AI-readable profile docs
 Sitemap: https://muzamil.ispro.in/sitemap.xml
+# LLMs Profile: https://muzamil.ispro.in/llms.txt
+# LLMs Full Bio: https://muzamil.ispro.in/llms-full.txt

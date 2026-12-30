@@ -3,6 +3,7 @@ import { GlassButton, GlassCard } from '@/components/liquid-glass'
 import { YbouaneNavBar, type YbouaneNavItem } from '@/components/YbouaneNavBar'
 import { GlassCursor } from '@/components/GlassCursor'
 import { Gallery } from '@/components/Gallery'
+import { SplashIntro } from '@/components/SplashIntro'
 import { initEffects } from '@/effects/initEffects'
 import { initSmoothScroll, scrollToSmooth } from '@/effects/smoothScroll'
 import { initGsapAnimations } from '@/effects/gsapAnimations'
@@ -130,6 +131,8 @@ export default function App() {
 
   return (
     <>
+      <SplashIntro />
+
       {/* HIDDEN SEO TEXT — Crawlable by Google, not visible to users */}
       <div className="seo-hidden" aria-hidden="true">
         <h1>Muzamil Majeed — Automotive Sales and Marketing Professional Srinagar Jammu Kashmir India</h1>
@@ -284,21 +287,21 @@ export default function App() {
           <h2 className="section-title">Summary</h2>
           <div className="summary-text">
             <p>
-              Sales and Marketing professional in the automotive industry with experience in B2B sales, field marketing,
-              and dealer network development. Currently working at <strong>Savsol</strong> as a{' '}
-              <strong>Field Marketing Representative (FMR)</strong>, where I focus on building relationships with
-              retailers and mechanics, expanding market reach, and identifying new business opportunities across the
-              region.
+              Automotive Sales and Marketing professional with <strong>4+ years of experience</strong> in B2B sales,
+              field marketing, and dealer network development across Jammu &amp; Kashmir. Currently serving at{' '}
+              <strong>Savsol</strong> as a <strong>Field Marketing Representative (FMR)</strong> (since Nov 2026),
+              driving brand visibility, retailer and mechanic engagement, and market expansion across the region.
             </p>
             <p>
-              I have hands-on experience in market visits, lead generation, product promotion, and customer relationship
-              management, helping to strengthen brand presence and drive sales growth. Alongside my professional
-              experience, I am pursuing an <strong>MBA in Marketing and HR</strong> from Maharaja Ranjit Singh Punjab
-              Technical University and hold a BBA from Cluster University Srinagar.
+              Previously worked with <strong>RSB Global / RSB Transmission LTD</strong> (Feb 2026 – Oct 2026) and{' '}
+              <strong>Savsol</strong> (Mar 2022 – Feb 2026), delivering hands-on field execution in market visits, lead
+              generation, product promotion, and customer relationship management. Holds an{' '}
+              <strong>MBA in Marketing and HR</strong> from Maharaja Ranjit Singh Punjab Technical University (2025) and
+              a BBA from Cluster University Srinagar.
             </p>
             <p>
-              I am passionate about sales strategy, market expansion, and building long-term B2B partnerships in the
-              automotive sector.
+              Focused on sales strategy, on-ground marketing, and building long-term B2B partnerships in the automotive
+              sector.
             </p>
           </div>
           <div className="stats-strip">

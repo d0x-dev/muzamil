@@ -278,10 +278,18 @@ export function YbouaneNavBar<T extends string>({
     }
     animRef.current.scheduleRender = scheduleRender
 
-    // Initial paints (frame 0 + after fonts/images settle + after opening animation lands)
+    // Initial paints + resync after delayed GSAP opening animation lands post-splash
     scheduleRender()
     const settleTimer = window.setTimeout(scheduleRender, 280)
     const settleTimer2 = window.setTimeout(scheduleRender, 1080)
+    let splashT1: number | undefined
+    let splashT2: number | undefined
+    const onSplashReveal = () => {
+      scheduleRender()
+      splashT1 = window.setTimeout(scheduleRender, 520)
+      splashT2 = window.setTimeout(scheduleRender, 1000)
+    }
+    window.addEventListener('splash:reveal', onSplashReveal, { once: true })
 
     const onScroll = () => scheduleRender()
     const onResize = () => scheduleRender()
@@ -367,6 +375,9 @@ export function YbouaneNavBar<T extends string>({
       if (pointerRaf !== null) cancelAnimationFrame(pointerRaf)
       window.clearTimeout(settleTimer)
       window.clearTimeout(settleTimer2)
+      if (splashT1 !== undefined) window.clearTimeout(splashT1)
+      if (splashT2 !== undefined) window.clearTimeout(splashT2)
+      window.removeEventListener('splash:reveal', onSplashReveal)
       ro.disconnect()
       bgImg?.removeEventListener('load', onLoad)
       window.removeEventListener('scroll', onScroll)

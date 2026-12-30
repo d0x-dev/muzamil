@@ -16,8 +16,8 @@ export function initGsapAnimations(): () => void {
   const mm = gsap.matchMedia()
 
   mm.add('(prefers-reduced-motion: no-preference)', () => {
-    // ── 1. OPENING HERO TIMELINE ──────────────────────────────────
-    const intro = gsap.timeline({ defaults: { ease: 'power3.out' } })
+    // ── 1. OPENING HERO TIMELINE (synced with splash curtain reveal) ──
+    const intro = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } })
 
     intro
       .from('.header', {
@@ -85,6 +85,20 @@ export function initGsapAnimations(): () => void {
         },
         0.16,
       )
+
+    let playedIntro = false
+    const playIntro = () => {
+      if (playedIntro) return
+      playedIntro = true
+      intro.play(0)
+    }
+    const onSplashReveal = () => playIntro()
+    if (document.documentElement.dataset.splash === 'revealed') {
+      playIntro()
+    } else {
+      window.addEventListener('splash:reveal', onSplashReveal, { once: true })
+    }
+    const introFallback = window.setTimeout(playIntro, 7000)
 
     // Subtle continuous ambient float on the 3 profile orbs
     gsap.utils.toArray<HTMLElement>('.floating-orbs .orb').forEach((orb, idx) => {
@@ -307,6 +321,8 @@ export function initGsapAnimations(): () => void {
 
     return () => {
       window.clearTimeout(refreshTimer)
+      window.clearTimeout(introFallback)
+      window.removeEventListener('splash:reveal', onSplashReveal)
       window.removeEventListener('load', onLoad)
     }
   })

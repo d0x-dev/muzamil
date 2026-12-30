@@ -691,7 +691,8 @@ export function initEffects(): () => void {
         // =====================================================
         (function initParticleText() {
             if (prefersReducedMotion) return;
-            const PAD = 96;
+            const getPad = () => (window.innerWidth < 768 ? 16 : 96);
+            let PAD = getPad();
             const origPositions = [];
             let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -731,8 +732,7 @@ export function initEffects(): () => void {
                     c.setAttribute('aria-hidden', 'true');
                     c.dataset.ptCanvas = '1';
                     c.style.cssText =
-                        `position:absolute;left:${-PAD}px;top:${-PAD}px;` +
-                        'pointer-events:none;z-index:2;max-width:none;';
+                        'position:absolute;pointer-events:none;z-index:2;max-width:none;';
                     t.el.appendChild(c);
                     t.canvas = c;
                     t.ctx = c.getContext('2d');
@@ -741,6 +741,8 @@ export function initEffects(): () => void {
                 const ch = Math.max(1, Math.ceil(h + PAD * 2));
                 t.cw = cw;
                 t.ch = ch;
+                t.canvas.style.left = `${-PAD}px`;
+                t.canvas.style.top = `${-PAD}px`;
                 t.canvas.style.width = `${cw}px`;
                 t.canvas.style.height = `${ch}px`;
                 t.canvas.width = Math.max(1, Math.round(cw * dpr));
@@ -912,6 +914,7 @@ export function initEffects(): () => void {
             }
 
             function resizePt() {
+                PAD = getPad();
                 dpr = Math.min(window.devicePixelRatio || 1, 2);
                 for (let i = 0; i < targets.length; i++) {
                     const t = targets[i];
